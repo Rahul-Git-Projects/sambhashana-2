@@ -42,20 +42,34 @@ class Transcriber:
     def transcribe(self, audio_path: Path) -> tuple[str, float]:
         """Returns (telugu_transcript_with_timestamps, duration_seconds)."""
         model = self._ensure_loaded()
-        segments, info = model.transcribe(
-            str(audio_path),
-            language=self.s.source_language,
-            vad_filter=True,                 # trims silences/hold music
-            beam_size=5,
-        )
-        lines = []
-        for seg in segments:
-            stamp = _fmt(seg.start)
-            lines.append(f"[{stamp}] {seg.text.strip()}")
+        lines, info = self._run(model, audio_path, vad=True)
+        if not lines:
+            # Quiet or heavily compressed audio can make the VAD discard
+            # everything as "non-speech" — retry once without it.
+            logger.warning("VAD removed all audio — retrying without VAD filter")
+            lines, info = self._run(model, audio_path, vad=False)
+        if not lines:
+            raise ValueError(
+                "No speech detected in the recording. Play back the .webm in "
+                "backend/data/recordings/ — if it is silent, check that the "
+                "Meet TAB (with 'Also share tab audio') was selected, the "
+                "microphone was not muted, and Chrome has mic permission in "
+                "System Settings → Privacy & Security."
+            )
         transcript = "\n".join(lines)
         logger.info("Transcribed %.1fs of audio → %d segments",
                     info.duration, len(lines))
         return transcript, float(info.duration)
+
+    def _run(self, model, audio_path: Path, vad: bool):
+        segments, info = model.transcribe(
+            str(audio_path),
+            language=self.s.source_language,
+            vad_filter=vad,
+            beam_size=5,
+        )
+        lines = [f"[{_fmt(seg.start)}] {seg.text.strip()}" for seg in segments]
+        return lines, info
 
 
 def _fmt(sec: float) -> str:

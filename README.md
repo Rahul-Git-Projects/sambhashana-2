@@ -95,3 +95,9 @@ make test    # 13 unit tests: allowlist, sessions, call records, prompt
 ## License
 
 MIT © 2026 RatnaGlobalTech
+
+## Troubleshooting
+
+**"Transcribed Ns of audio → 0 segments" / "No speech detected"** — the recording decoded but contains no detectable speech. Play back the `.webm` in `backend/data/recordings/`: if it's silent, the capture failed — verify you picked the **Meet tab** (not window/screen) with **"Also share tab audio"** ticked, you weren't muted, and Chrome has microphone permission (macOS: System Settings → Privacy & Security → Microphone, then restart Chrome). If speech is audible, the VAD filter was over-aggressive; the app now retries automatically without it.
+
+**Testing alone?** A solo Meet call with your Meet mic muted records silence — the recorder's mic track captures you directly, so speak out loud during a test even if no one is on the other end.
